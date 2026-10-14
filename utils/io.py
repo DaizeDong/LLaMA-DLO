@@ -3,24 +3,37 @@ import fnmatch
 import gzip
 import json
 import lzma
+import multiprocessing
 import os
 import pickle
 import shutil
-from typing import Union, List, Dict
+from typing import Dict, List, Union
 
 
-def create_dir(dir):
-    if not os.path.exists(dir):
-        os.makedirs(dir)
+def create_dir(dir, suppress_errors=False):
+    try:
+        if not os.path.exists(dir):
+            os.makedirs(dir)
+    except Exception as e:
+        if suppress_errors:
+            print(f"{e}\n(This exception have been suppressed and would not influence the program execution)")
+        else:
+            raise e
 
 
-def delete_file_or_dir(dir):
-    if os.path.isfile(dir):
-        os.remove(dir)
-    elif os.path.exists(dir):
-        shutil.rmtree(dir)
-    else:
-        pass
+def delete_file_or_dir(dir, suppress_errors=False):
+    try:
+        if os.path.isfile(dir):
+            os.remove(dir)
+        elif os.path.exists(dir):
+            shutil.rmtree(dir)
+        else:
+            pass
+    except Exception as e:
+        if suppress_errors:
+            print(f"{e}\n(This exception have been suppressed and would not influence the program execution)")
+        else:
+            raise e
 
 
 def find_files(dir, name_pattern):
@@ -42,7 +55,7 @@ def find_files(dir, name_pattern):
 
 
 def save_compressed_file_7z(data, file_path):  # 7z
-    create_dir(os.path.dirname(file_path))
+    create_dir(os.path.dirname(file_path), suppress_errors=True)
     with lzma.open(file_path, "wb") as file:
         pickle.dump(data, file)
 
@@ -54,7 +67,7 @@ def load_compressed_file_7z(file_path):  # 7z
 
 
 def save_compressed_file_gz(data, file_path, compresslevel=6):  # gz
-    create_dir(os.path.dirname(file_path))
+    create_dir(os.path.dirname(file_path), suppress_errors=True)
     with gzip.open(file_path, "wb", compresslevel=compresslevel) as file:
         pickle.dump(data, file)
 
@@ -98,7 +111,7 @@ def load_json(file_path):
 
 
 def save_json(data, file_path, indent=4, **kwargs):
-    create_dir(os.path.dirname(file_path))
+    create_dir(os.path.dirname(file_path), suppress_errors=True)
     with open(file_path, "w", encoding="utf8") as f:
         f.write(f"{json.dumps(data, ensure_ascii=False, indent=indent, **kwargs)}\n")
 
@@ -116,15 +129,23 @@ def load_jsonl(file_path) -> list:
 
 
 def save_jsonl(data, file_path, **kwargs):
-    create_dir(os.path.dirname(file_path))
+    create_dir(os.path.dirname(file_path), suppress_errors=True)
     with open(file_path, "w", encoding="utf8") as f:
         for ins in data:
             f.write(f"{json.dumps(ins, ensure_ascii=False, **kwargs)}\n")
 
 
-def compress_png_image(image_path, print_info=False):
+def _compress_image(image_path, print_info=False):
     import cv2
     img = cv2.imread(image_path, cv2.IMREAD_COLOR)
     cv2.imwrite(image_path, img, [cv2.IMWRITE_PNG_COMPRESSION, 9])
     if print_info:
-        print(f'Done for "{image_path}".')
+        print(f'Compression done for "{image_path}".')
+
+
+def compress_png_image(image_path, non_block=True, print_info=False):
+    if non_block:  # Start a new process to run the compression
+        process = multiprocessing.Process(target=_compress_image, args=(image_path, print_info))
+        process.start()
+    else:
+        _compress_image(image_path, print_info)

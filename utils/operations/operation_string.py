@@ -21,9 +21,13 @@ def string2number_list(string, sep=","):
         return [float(num) if "." in num else int(num) for num in split_string]
 
 
-def extract_numbers(string):
-    """Extract numbers (int, float) from a given string."""
-    pattern = r"[-+]?\d*\.\d+|\d+"
+def extract_numbers(string, match_float=True, match_sign=True):
+    """Extract numbers from a given string."""
+    pattern = r"\d+"
+    if match_float:
+        pattern = r"\d*\.\d+|" + pattern
+    if match_sign:
+        pattern = r"[-+]?" + pattern
     matches = re.findall(pattern, string)
     numbers = [float(match) if '.' in match else int(match) for match in matches]
     return numbers
